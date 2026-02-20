@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TicTacToe – Spieler vs. KI</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #111827;
+      --panel-2: #1f2937;
+      --text: #e5e7eb;
+      --muted: #94a3b8;
+      --accent: #22d3ee;
+      --accent-2: #60a5fa;
+      --win: #22c55e;
+      --danger: #ef4444;
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: radial-gradient(circle at 10% 10%, #0b1227 0%, var(--bg) 55%), var(--bg);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      padding: 1rem;
+    }
+
+    .container {
+      width: min(960px, 100%);
+      display: grid;
+      gap: 1rem;
+      grid-template-columns: 1.1fr 0.9fr;
+    }
+
+    .card {
+      background: linear-gradient(145deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+      padding: 1rem;
+    }
+
+    h1, h2, p { margin: 0; }
+
+    .game-header {
+      display: grid;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+    }
+
+    .subtle { color: var(--muted); font-size: 0.95rem; }
+
+    .status {
+      margin-top: 0.25rem;
+      min-height: 1.5rem;
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .board {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.6rem;
+      width: min(420px, 90vw);
+      margin: 0 auto;
+    }
+
+    .cell {
+      aspect-ratio: 1 / 1;
+      border: 0;
+      border-radius: 14px;
+      font-size: clamp(2rem, 8vw, 3rem);
+      font-weight: 800;
+      color: var(--text);
+      background: var(--panel-2);
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.2s ease, box-shadow 0.2s ease;
+      box-shadow: inset 0 0 0 1px rgba(148, 163, 184, 0.2);
+    }
+
+    .cell:hover:not(:disabled) {
+      transform: translateY(-2px);
+      background: #273449;
+      box-shadow: 0 8px 18px rgba(0,0,0,0.3), inset 0 0 0 1px rgba(34, 211, 238, 0.4);
+    }
+
+    .cell:disabled {
+      cursor: not-allowed;
+      opacity: 0.95;
+    }
+
+    .cell.win {
+      background: linear-gradient(135deg, rgba(34, 197, 94, 0.35), rgba(34, 197, 94, 0.2));
+      box-shadow: inset 0 0 0 2px rgba(34, 197, 94, 0.7);
+      animation: pulse 0.8s ease-in-out infinite alternate;
+    }
+
+    @keyframes pulse {
+      from { transform: scale(1); }
+      to { transform: scale(1.03); }
+    }
+
+    .controls {
+      margin-top: 1rem;
+      display: flex;
+      justify-content: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    button.primary,
+    button.secondary,
+    .start-btn {
+      border: 0;
+      border-radius: 12px;
+      padding: 0.75rem 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.2s ease;
+    }
+
+    button.primary, .start-btn {
+      color: #0f172a;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    }
+
+    button.secondary {
+      color: var(--text);
+      background: #334155;
+    }
+
+    button:hover { transform: translateY(-1px); }
+    button:active { transform: translateY(1px); }
+
+    .start-screen {
+      display: grid;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+
+    .start-row {
+      display: flex;
+      gap: 0.6rem;
+      flex-wrap: wrap;
+    }
+
+    input {
+      flex: 1 1 220px;
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      background: #0b1222;
+      color: var(--text);
+      border-radius: 12px;
+      padding: 0.75rem 0.9rem;
+      font-size: 1rem;
+      outline: none;
+    }
+
+    input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.25);
+    }
+
+    .hidden { display: none !important; }
+
+    .leaderboard-list {
+      margin-top: 0.75rem;
+      display: grid;
+      gap: 0.55rem;
+    }
+
+    .leaderboard-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(148, 163, 184, 0.12);
+      border-radius: 10px;
+      padding: 0.55rem 0.7rem;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+    }
+
+    .empty-state {
+      margin-top: 0.65rem;
+      color: var(--muted);
+      font-style: italic;
+    }
+
+    @media (max-width: 860px) {
+      .container {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <section class="card">
+      <div class="start-screen" id="startScreen">
+        <h1>TicTacToe gegen KI</h1>
+        <p class="subtle">Bitte gib deinen Namen ein, um zu starten.</p>
+        <div class="start-row">
+          <input id="playerNameInput" type="text" maxlength="24" placeholder="Dein Name" autocomplete="off" />
+          <button class="start-btn" id="startButton">Spiel starten</button>
+        </div>
+      </div>
+
+      <div id="gameArea" class="hidden">
+        <div class="game-header">
+          <h2 id="matchTitle">Spieler vs. Computer</h2>
+          <p class="subtle">Du spielst als <strong>X</strong>, der Computer als <strong>O</strong>.</p>
+          <p class="status" id="statusText">Du bist dran.</p>
+        </div>
+
+        <div class="board" id="board" aria-label="TicTacToe Spielfeld"></div>
+
+        <div class="controls">
+          <button class="primary" id="restartButton">Neu starten</button>
+          <button class="secondary" id="changePlayerButton">Spieler wechseln</button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="card">
+      <h2>Bestenliste</h2>
+      <p class="subtle">Nur Siege werden gezählt. Speicherung erfolgt im Browser.</p>
+      <div id="leaderboard" class="leaderboard-list"></div>
+      <p id="emptyLeaderboard" class="empty-state">Noch keine Siege gespeichert.</p>
+    </aside>
+  </main>
+
+  <script>
+    // Konstanten und globale Zustände
+    const HUMAN = 'X';
+    const AI = 'O';
+    const WIN_COMBOS = [
+      [0, 1, 2], [3, 4, 5], [6, 7, 8],
+      [0, 3, 6], [1, 4, 7], [2, 5, 8],
+      [0, 4, 8], [2, 4, 6]
+    ];
+    const LEADERBOARD_KEY = 'tictactoeLeaderboardV1';
+
+    let boardState = Array(9).fill('');
+    let gameOver = false;
+    let currentPlayerName = '';
+    let winningCells = [];
+
+    // DOM-Referenzen
+    const startScreen = document.getElementById('startScreen');
+    const gameArea = document.getElementById('gameArea');
+    const playerNameInput = document.getElementById('playerNameInput');
+    const startButton = document.getElementById('startButton');
+    const matchTitle = document.getElementById('matchTitle');
+    const statusText = document.getElementById('statusText');
+    const boardEl = document.getElementById('board');
+    const restartButton = document.getElementById('restartButton');
+    const changePlayerButton = document.getElementById('changePlayerButton');
+    const leaderboardEl = document.getElementById('leaderboard');
+    const emptyLeaderboardEl = document.getElementById('emptyLeaderboard');
+
+    // Spielfeld erzeugen
+    function createBoardUI() {
+      boardEl.innerHTML = '';
+      for (let i = 0; i < 9; i++) {
+        const cell = document.createElement('button');
+        cell.className = 'cell';
+        cell.dataset.index = i;
+        cell.setAttribute('aria-label', `Feld ${i + 1}`);
+        cell.addEventListener('click', () => handleHumanMove(i));
+        boardEl.appendChild(cell);
+      }
+    }
+
+    // UI mit aktuellem Spielstand synchronisieren
+    function renderBoard() {
+      const cells = [...boardEl.children];
+      cells.forEach((cell, i) => {
+        cell.textContent = boardState[i];
+        cell.disabled = gameOver || boardState[i] !== '';
+        cell.classList.toggle('win', winningCells.includes(i));
+      });
+    }
+
+    // Status-Text setzen
+    function setStatus(message, isError = false) {
+      statusText.textContent = message;
+      statusText.style.color = isError ? 'var(--danger)' : 'var(--accent)';
+    }
+
+    // Prüfen, ob ein Spieler gewonnen hat
+    function getWinner(state) {
+      for (const combo of WIN_COMBOS) {
+        const [a, b, c] = combo;
+        if (state[a] && state[a] === state[b] && state[a] === state[c]) {
+          return { winner: state[a], combo };
+        }
+      }
+      return null;
+    }
+
+    // Minimax-Algorithmus: KI spielt optimal
+    function minimax(state, depth, isMaximizing) {
+      const result = getWinner(state);
+      if (result) {
+        if (result.winner === AI) return 10 - depth;
+        if (result.winner === HUMAN) return depth - 10;
+      }
+      if (!state.includes('')) return 0;
+
+      if (isMaximizing) {
+        let bestScore = -Infinity;
+        for (let i = 0; i < state.length; i++) {
+          if (state[i] === '') {
+            state[i] = AI;
+            const score = minimax(state, depth + 1, false);
+            state[i] = '';
+            bestScore = Math.max(score, bestScore);
+          }
+        }
+        return bestScore;
+      }
+
+      let bestScore = Infinity;
+      for (let i = 0; i < state.length; i++) {
+        if (state[i] === '') {
+          state[i] = HUMAN;
+          const score = minimax(state, depth + 1, true);
+          state[i] = '';
+          bestScore = Math.min(score, bestScore);
+        }
+      }
+      return bestScore;
+    }
+
+    // Besten möglichen Zug für die KI finden
+    function getBestAIMove() {
+      let bestScore = -Infinity;
+      let move = null;
+
+      for (let i = 0; i < boardState.length; i++) {
+        if (boardState[i] === '') {
+          boardState[i] = AI;
+          const score = minimax(boardState, 0, false);
+          boardState[i] = '';
+
+          if (score > bestScore) {
+            bestScore = score;
+            move = i;
+          }
+        }
+      }
+      return move;
+    }
+
+    // Spielende prüfen und behandeln
+    function evaluateGameEnd() {
+      const result = getWinner(boardState);
+      if (result) {
+        gameOver = true;
+        winningCells = result.combo;
+        renderBoard();
+
+        if (result.winner === HUMAN) {
+          setStatus(`Glückwunsch ${currentPlayerName}, du hast gewonnen!`);
+          incrementWinForPlayer(currentPlayerName);
+          renderLeaderboard();
+        } else {
+          setStatus('Computer gewinnt diese Runde.');
+        }
+        return true;
+      }
+
+      if (!boardState.includes('')) {
+        gameOver = true;
+        setStatus('Unentschieden!');
+        renderBoard();
+        return true;
+      }
+      return false;
+    }
+
+    // Menschlicher Zug
+    function handleHumanMove(index) {
+      if (gameOver || boardState[index] !== '') return;
+
+      boardState[index] = HUMAN;
+      renderBoard();
+
+      if (evaluateGameEnd()) return;
+
+      setStatus('Computer denkt...');
+      disableBoardTemporarily(true);
+
+      setTimeout(() => {
+        const aiMove = getBestAIMove();
+        if (aiMove !== null) boardState[aiMove] = AI;
+        disableBoardTemporarily(false);
+        renderBoard();
+
+        if (!evaluateGameEnd()) {
+          setStatus('Du bist dran.');
+        }
+      }, 350);
+    }
+
+    function disableBoardTemporarily(disable) {
+      [...boardEl.children].forEach((cell, i) => {
+        if (disable) {
+          cell.disabled = true;
+        } else {
+          cell.disabled = gameOver || boardState[i] !== '';
+        }
+      });
+    }
+
+    // Neues Spiel
+    function restartGame() {
+      boardState = Array(9).fill('');
+      winningCells = [];
+      gameOver = false;
+      renderBoard();
+      setStatus('Du bist dran.');
+    }
+
+    // LocalStorage: Bestenliste laden
+    function getLeaderboard() {
+      try {
+        const raw = localStorage.getItem(LEADERBOARD_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return parsed && typeof parsed === 'object' ? parsed : {};
+      } catch {
+        return {};
+      }
+    }
+
+    // LocalStorage: Bestenliste speichern
+    function saveLeaderboard(data) {
+      localStorage.setItem(LEADERBOARD_KEY, JSON.stringify(data));
+    }
+
+    // Sieg zählen
+    function incrementWinForPlayer(name) {
+      const lb = getLeaderboard();
+      lb[name] = (lb[name] || 0) + 1;
+      saveLeaderboard(lb);
+    }
+
+    // Bestenliste darstellen
+    function renderLeaderboard() {
+      const lb = getLeaderboard();
+      const entries = Object.entries(lb)
+        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'de'));
+
+      leaderboardEl.innerHTML = '';
+      emptyLeaderboardEl.classList.toggle('hidden', entries.length > 0);
+
+      entries.forEach(([name, wins], idx) => {
+        const item = document.createElement('div');
+        item.className = 'leaderboard-item';
+        item.innerHTML = `<span>${idx + 1}. ${name}</span><strong>${wins} Sieg${wins === 1 ? '' : 'e'}</strong>`;
+        leaderboardEl.appendChild(item);
+      });
+    }
+
+    // Spiel mit Namen starten
+    function startGame() {
+      const enteredName = playerNameInput.value.trim();
+      if (!enteredName) {
+        setStatus('Bitte gib zuerst deinen Namen ein.', true);
+        return;
+      }
+
+      currentPlayerName = enteredName;
+      matchTitle.textContent = `${currentPlayerName} vs. Computer`;
+      startScreen.classList.add('hidden');
+      gameArea.classList.remove('hidden');
+      restartGame();
+    }
+
+    // Events
+    startButton.addEventListener('click', startGame);
+    playerNameInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') startGame();
+    });
+
+    restartButton.addEventListener('click', restartGame);
+
+    changePlayerButton.addEventListener('click', () => {
+      currentPlayerName = '';
+      playerNameInput.value = '';
+      gameArea.classList.add('hidden');
+      startScreen.classList.remove('hidden');
+      statusText.textContent = '';
+      statusText.style.color = 'var(--accent)';
+    });
+
+    // Initialisierung
+    createBoardUI();
+    renderLeaderboard();
+  </script>
+</body>
+</html>
